@@ -1,0 +1,24 @@
+# Replace this example with endpoints you administer or are authorized to monitor.
+warning_days = 30
+critical_days = 7
+timeout = 5
+workers = 4
+
+[[endpoint]]
+name = "public demo endpoint"
+host = "example.com"
+port = 443
+
+# Example for your internal service; uncomment and edit the paths.
+# [[endpoint]]
+# name = "internal mTLS API"
+# host = "api.example.internal"
+# port = 8443
+# ca_file = "ca.pem"
+# client_cert = "client.pem"
+# client_key = "client.key"
+# password_env = "CERTGUARD_CLIENT_KEY_PASSWORD"
+
+# [[certificate]]
+# name = "client certificate on disk"
+# path = "client.pem"

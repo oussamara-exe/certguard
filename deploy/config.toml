@@ -1,0 +1,13 @@
+warning_days = 30
+critical_days = 7
+timeout = 5
+workers = 4
+[monitor]
+database = "/data/certguard.sqlite3"
+interval_seconds = 300
+retention_days = 30
+
+[[endpoint]]
+name = "Example public certificate"
+host = "example.com"
+# Replace with your authorized endpoints, or configure inventories from /certs.

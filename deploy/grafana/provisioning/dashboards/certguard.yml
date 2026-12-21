@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: CertGuard
+    type: file
+    folder: CertGuard
+    options:
+      path: /var/lib/grafana/dashboards

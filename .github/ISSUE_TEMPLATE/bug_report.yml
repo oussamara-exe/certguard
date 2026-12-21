@@ -1,0 +1,21 @@
+name: Bug report
+description: Report incorrect behavior (not a security vulnerability)
+body:
+  - type: input
+    id: version
+    attributes:
+      label: CertGuard version and Python version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction with non-sensitive test inputs
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

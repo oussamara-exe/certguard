@@ -1,0 +1,50 @@
+warning_days = 30
+critical_days = 7
+timeout = 5
+workers = 4
+
+[monitor]
+database = "certguard.sqlite3"
+interval_seconds = 300
+retention_days = 30
+
+[[endpoint]]
+name = "Example public certificate"
+host = "example.com"
+
+# Uncomment and customize your authorized internal services.
+# [[endpoint]]
+# name = "Internal mTLS API"
+# host = "service.example.internal"
+# port = 8443
+# ca_file = "ca.pem"
+# client_cert = "client.pem"
+# client_key = "client.key"
+# password_env = "CLIENT_KEY_PASSWORD"
+
+# [[inventory]]
+# name = "Java truststore"
+# path = "truststore.jks"
+# format = "jks"
+# password_env = "TRUSTSTORE_PASSWORD"
+
+# [[inventory]]
+# name = "Client identity"
+# path = "identity.pfx"
+# format = "pkcs12"
+# password_env = "PFX_PASSWORD"
+
+# [[notifications.webhook]]
+# name = "operations"
+# url_env = "CERTGUARD_WEBHOOK_URL"
+# format = "slack" # or "json"
+
+# [[notifications.email]]
+# name = "mail"
+# host = "smtp.example.internal"
+# port = 587
+# mode = "starttls"
+# sender = "certguard@example.internal"
+# recipients = ["ops@example.internal"]
+# username = "certguard"
+# password_env = "SMTP_PASSWORD"

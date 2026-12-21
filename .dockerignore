@@ -1,0 +1,14 @@
+.git
+.venv
+__pycache__
+*.pyc
+*.sqlite3*
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+.env
+build
+dist
+demo-local

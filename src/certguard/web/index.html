@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertGuard — Certificate monitoring</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brandmark">CG</span><div><strong>CertGuard</strong><small>PKI MONITOR</small></div></div>
+    <nav aria-label="Main navigation">
+      <button class="nav active" data-view="overview"><span class="nav-icon">▦</span> Overview</button>
+      <button class="nav" data-view="inventory"><span class="nav-icon">▤</span> Inventory</button>
+      <button class="nav" data-view="alerts"><span class="nav-icon">♢</span> Alert delivery <span id="side-count" class="nav-count" hidden>0</span></button>
+    </nav>
+    <div class="side-bottom"><div class="side-status"><i></i><div><strong>Self-hosted</strong><small id="version">Loading…</small></div></div><a href="/metrics" target="_blank" rel="noopener">Prometheus metrics ↗</a></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="breadcrumb">Monitoring <span>/</span> <strong id="crumb">Overview</strong></div><div class="top-actions"><span id="connection" class="connection"><i></i> Connecting</span><button id="scan-button" class="primary"><span>↻</span> Run scan</button></div></header>
+    <div class="content">
+      <div id="banner" role="status" class="banner" hidden></div>
+      <section id="overview" class="view">
+        <div class="heading"><div><p class="eyebrow">CERTIFICATE MONITORING</p><h1>Certificate health</h1><p>Track expiration, trust and availability across your infrastructure.</p></div><div class="schedule"><span>Next scheduled scan</span><strong id="next-scan">—</strong></div></div>
+        <div id="kpis" class="kpis" aria-label="Certificate health summary"></div>
+        <div class="chart-grid">
+          <article class="panel expiry-panel"><div class="panel-head"><div><h2>Expiry distribution</h2><p>Days remaining across monitored targets</p></div></div>
+            <div id="expiry-chart" class="expiry-chart"></div><div class="chart-foot">Unknown expiry excluded from the timeline.</div>
+          </article>
+          <article class="panel delivery-panel"><div class="panel-head"><div><h2>Alert delivery</h2><p>Persistent notification queue</p></div><span class="chip" id="channel-count">0 channels</span></div>
+            <div id="delivery-health" class="delivery-health"></div><button id="open-alerts" class="text-button">View delivery log <span>→</span></button>
+          </article>
+        </div>
+        <article class="panel table-panel"><div class="panel-head table-title"><div><h2>Needs attention</h2><p>Targets with expiry warnings or failed checks</p></div><button id="open-inventory" class="secondary">View inventory →</button></div><div id="attention-table"></div></article>
+      </section>
+      <section id="inventory" class="view" hidden>
+        <div class="heading"><div><p class="eyebrow">INVENTORY</p><h1>Monitored targets</h1><p>Explore server and local certificate checks.</p></div><button id="export-button" class="secondary">↓ Export JSON</button></div>
+        <article class="panel table-panel"><div class="toolbar"><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search targets…" aria-label="Search targets"></label>
+          <label><span class="sr-only">Filter status</span><select id="status-filter"><option value="all">All statuses</option><option value="ok">Healthy</option><option value="warning">Warning</option><option value="critical">Critical</option><option value="error">Check failed</option><option value="pending">Pending</option></select></label><span id="inventory-count" class="muted"></span></div>
+          <div id="inventory-table"></div>
+        </article>
+        <p class="hint">Targets are managed in the server configuration. Restart CertGuard after changing its TOML file.</p>
+      </section>
+      <section id="alerts" class="view" hidden>
+        <div class="heading"><div><p class="eyebrow">OPERATIONS</p><h1>Alert delivery</h1><p>Status transitions are queued and retried until delivered.</p></div></div>
+        <div id="alert-summary" class="kpis"></div><article class="panel table-panel"><div class="panel-head"><div><h2>Notification log</h2><p>Most recent 100 delivery records</p></div></div><div id="alert-table"></div></article>
+      </section>
+      <footer class="footer">CertGuard <span>·</span> MIT licensed <span>·</span> Read-only certificate inspection</footer>
+    </div>
+  </main>
+</div>
+<dialog id="detail"><div class="drawer-head"><div><p class="eyebrow">TARGET DETAILS</p><h2 id="detail-title"></h2></div><button id="close-detail" class="icon-button" aria-label="Close details">×</button></div><div id="detail-content"></div></dialog>
+</body>
+</html>
