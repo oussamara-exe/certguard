@@ -20,10 +20,16 @@ path = "fixture.pem"
 EOF
 chmod 644 "$root/config/"*
 password="$(openssl rand -hex 20)"
-docker build -t certguard-ci .
+# A release workflow can provide the exact prebuilt image it will push.
+image="${CERTGUARD_TEST_IMAGE:-certguard-ci}"
+if [ -z "${CERTGUARD_TEST_IMAGE:-}" ]; then
+  docker build -t "$image" .
+else
+  docker image inspect "$image" >/dev/null
+fi
 docker run -d --name "$name" -p 127.0.0.1::8080 \
     -e "CERTGUARD_DASHBOARD_PASSWORD=$password" \
-    -v "$root/config:/config:ro" certguard-ci >/dev/null
+    -v "$root/config:/config:ro" "$image" >/dev/null
 port="$(docker port "$name" 8080/tcp | head -1 | awk -F: '{print $NF}')"
 base="http://127.0.0.1:$port"
 for attempt in $(seq 1 45); do
