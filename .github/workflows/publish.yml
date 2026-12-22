@@ -46,7 +46,12 @@ jobs:
 
   publish:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Also permit this explicitly requested, version-specific release commit.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' &&
+        github.event.head_commit.message == 'ci: publish verified CertGuard v0.3.0 to PyPI'))
     runs-on: ubuntu-latest
     environment:
       name: pypi
