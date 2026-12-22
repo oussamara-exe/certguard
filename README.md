@@ -8,8 +8,12 @@ It keeps history on disk, provides a dashboard and Prometheus metrics, and queue
 notifications until delivery succeeds. No private keys or certificate passphrases are collected
 by the dashboard.
 
-**v0.2.0 · MIT · Early-stage preview** — An original project, not affiliated with a railway,
+**v0.3.0 · MIT · Early-stage preview** — An original project, not affiliated with a railway,
 customer, or cloud provider. No production usage or independent security audit is claimed.
+
+[![CI](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml/badge.svg)](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/oussamara-exe/certguard?include_prereleases)](https://github.com/oussamara-exe/certguard/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## Capabilities
 
@@ -20,7 +24,7 @@ customer, or cloud provider. No production usage or independent security audit i
 | Certificate details | Subject, issuer, SHA-256 fingerprint, serial, validity, CA role and DNS/IP SANs |
 | Monitoring | Concurrent checks, configurable schedule, SQLite history, expiry thresholds |
 | Operations | FastAPI dashboard, target search and status filters, certificate details, history, scan trigger, JSON export |
-| Alerting | Status-transition email (TLS or STARTTLS), generic HTTPS or Slack-format webhook, durable retry queue |
+| Alerting | Status transitions and certificate set changes via email (TLS or STARTTLS), generic HTTPS or Slack-format webhook, durable retry queue |
 | Observability | Prometheus status, expiry and check timestamp metrics; Grafana dashboard configuration |
 | Deployment | Python CLI, Dockerfile and optional Compose stack |
 
@@ -87,6 +91,7 @@ workers = 4
 database = "certguard.sqlite3"
 interval_seconds = 300
 retention_days = 30
+notify_certificate_changes = true
 
 [[endpoint]]
 name = "Internal API"
@@ -156,6 +161,13 @@ HTTPS; redirects are rejected. SMTP requires TLS. Configure the correct certific
 store on the host for internal servers.
 
 An initial non-healthy status or subsequent status change produces one event per destination.
+Starting in v0.3, a change in the observed public certificate fingerprint set also produces
+an event, independently of expiry status. The first observation establishes a baseline;
+reordering or duplicate certificates do not cause notifications. The baseline survives check
+failures and restarts. A change may be an ordinary renewal, a change in the chain or a change
+in which certificates are visible to the runtime — it is not proof of an incident.
+Set `notify_certificate_changes = false` in the monitor section to disable these alerts.
+Use the `inventory` command rather than legacy `file` checks for metadata-based tracking.
 Successful recovery to healthy also produces an event. Identical states do not repeatedly
 enqueue alerts. Result history and new events commit in one SQLite transaction. Failed deliveries
 are retried with exponential backoff (30 seconds up to one hour) and survive process restarts.
@@ -186,8 +198,7 @@ For missing validity metadata, the expiry metric is absent. Track staleness with
 ## Docker and Grafana
 
 See [deploy/README.md](deploy/README.md) for the included Compose configuration, requirements,
-credentials and Grafana dashboard. Docker execution is not yet validated in the development
-environment; treat the stack as a deployment example.
+credentials and Grafana dashboard. A container smoke test is configured in CI; the full Compose/Grafana deployment and live notification delivery still require operator validation.
 
 ## CLI exit codes
 
@@ -232,9 +243,9 @@ Tests generate disposable TLS and keystore fixtures, use loopback connections, a
 notification delivery. No live mail, webhook, or public network is needed. CI is configured
 for Python 3.11–3.14 and installs Java for JKS tests.
 
-An optional browser smoke test is configured in CI and can be run with
+A browser smoke test is configured in CI and can be run locally with
 `python -m pip install playwright`, `python -m playwright install chromium`, then
-`python tests/browser_smoke.py`. Browser execution remains unverified locally.
+`python tests/browser_smoke.py`. The screenshot is generated from disposable fixtures in CI, never live internal data.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and
 [CHANGELOG.md](CHANGELOG.md).
@@ -242,8 +253,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and
 ## Roadmap
 
 - Collect real operator feedback and compatibility reports.
-- Add certificate rotation detection, chain policy validation and multi-instance outbox leases.
+- Add chain policy validation and multi-instance outbox leases.
 - Add integrations with more deployment systems and review the threat model.
-- Improve packaging, browser integration tests and reproducible container builds.
+- Collect compatibility reports, expand integration tests and improve reproducible container builds.
 
 MIT license. See [LICENSE](LICENSE).

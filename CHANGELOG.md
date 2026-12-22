@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — Certificate change detection and deployment verification
+
+- Persist public certificate fingerprint sets across failed checks and restarts.
+- Emit a dedicated, optionally disabled certificate-change notification without confusing it with an incident.
+- Show certificate-change events in the delivery log.
+- Add targeted rotation and migration tests, container smoke testing, and downloadable release packages and dashboard preview in CI.
+
 ## 0.2.0 — PKI monitoring platform preview
 
 - Multi-certificate PEM, DER, PKCS#12/PFX and JKS inventory with fingerprints and metadata.

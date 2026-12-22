@@ -1,4 +1,5 @@
 """Optional real-browser smoke test (requires Playwright + Chromium)."""
+import os
 import socket
 import subprocess
 import sys
@@ -34,6 +35,13 @@ with tempfile.TemporaryDirectory() as temp:
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
             page.get_by_text("11", exact=True).first.wait_for(timeout=15000)
+            # Only capture real, populated results from the disposable demo fixture.
+            page.wait_for_function("""() => {
+                const el = document.querySelector('#kpis .kpi.ok strong');
+                return el && el.textContent === '6';
+            }""", timeout=15000)
+            if os.environ.get("CERTGUARD_SCREENSHOT"):
+                page.screenshot(path=os.environ["CERTGUARD_SCREENSHOT"], full_page=True)
             page.get_by_role("button", name="View inventory").click()
             page.get_by_role("searchbox").fill("identity")
             assert page.locator("#inventory-table tbody tr").count() == 2

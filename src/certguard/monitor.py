@@ -28,19 +28,23 @@ class MonitorConfig:
     interval_seconds: int = 300
     retention_days: int = 30
     channels: tuple[Webhook | Email, ...] = ()
+    notify_certificate_changes: bool = True
 
 
 def load_monitor_config(path: Path) -> MonitorConfig:
     scan = load_config(path)
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     monitor = data.get("monitor", {})
-    _keys(monitor, {"database", "interval_seconds", "retention_days"}, "monitor")
+    _keys(monitor, {"database", "interval_seconds", "retention_days", "notify_certificate_changes"}, "monitor")
     interval = monitor.get("interval_seconds", 300)
     retention = monitor.get("retention_days", 30)
     if type(interval) is not int or not 10 <= interval <= 86400:
         raise ValueError("interval_seconds must be an integer between 10 and 86400")
     if type(retention) is not int or not 1 <= retention <= 3650:
         raise ValueError("retention_days must be an integer between 1 and 3650")
+    notify_changes = monitor.get("notify_certificate_changes", True)
+    if type(notify_changes) is not bool:
+        raise ValueError("notify_certificate_changes must be a boolean")
     db = path.resolve().parent / _string(monitor.get("database", "certguard.sqlite3"), "database")
     notifications = data.get("notifications", {})
     _keys(notifications, {"webhook", "email"}, "notifications")
@@ -68,7 +72,7 @@ def load_monitor_config(path: Path) -> MonitorConfig:
     names = [c.name for c in channels]
     if len(names) != len(set(names)):
         raise ValueError("notification names must be unique")
-    return MonitorConfig(scan, db, interval, retention, tuple(channels))
+    return MonitorConfig(scan, db, interval, retention, tuple(channels), notify_changes)
 
 
 class Store:
@@ -93,6 +97,9 @@ class Store:
                 CREATE TABLE IF NOT EXISTS latest (
                     target TEXT PRIMARY KEY, payload TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS certificate_sets (
+                    target TEXT PRIMARY KEY, fingerprints TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS outbox (
                     id INTEGER PRIMARY KEY, channel TEXT NOT NULL, payload TEXT NOT NULL,
                     created REAL NOT NULL, next_attempt REAL NOT NULL,
@@ -111,21 +118,46 @@ class Store:
         finally:
             db.close()
 
-    def record(self, results: list[CheckResult], channels: tuple[str, ...], retention_days: int):
+    @staticmethod
+    def fingerprints(payload: dict) -> list[str]:
+        return sorted({c["sha256"] for c in (payload.get("certificates") or [])
+                       if isinstance(c.get("sha256"), str) and c["sha256"]})
+
+    def record(self, results: list[CheckResult], channels: tuple[str, ...], retention_days: int,
+               notify_certificate_changes: bool = True):
         now = time.time()
         with self.connect() as db:
             for result in results:
                 payload = asdict(result)
                 previous = db.execute("SELECT payload FROM latest WHERE target=?", (result.name,)).fetchone()
-                old_status = json.loads(previous["payload"])["status"] if previous else None
+                previous_payload = json.loads(previous["payload"]) if previous else None
+                old_status = previous_payload["status"] if previous_payload else None
                 encoded = json.dumps(payload, ensure_ascii=True)
                 db.execute("INSERT INTO checks(target,checked,payload) VALUES(?,?,?)", (result.name, now, encoded))
                 db.execute("INSERT INTO latest(target,payload) VALUES(?,?) ON CONFLICT(target) DO UPDATE SET payload=excluded.payload",
                            (result.name, encoded))
+                common = {"target": result.name, "status": result.status,
+                          "previous_status": old_status, "checked_at": result.checked_at,
+                          "not_after": result.not_after}
+                events = []
                 if result.status != old_status and (old_status is not None or result.status != "ok"):
-                    event = {"target": result.name, "status": result.status,
-                             "previous_status": old_status, "message": result.message,
-                             "checked_at": result.checked_at, "not_after": result.not_after}
+                    events.append({**common, "event_type": "status_changed", "message": result.message})
+                # Do not discard the last known set during a failed network/file check.
+                # Comparisons are order independent and survive process restarts.
+                fingerprints = self.fingerprints(payload)
+                if fingerprints and result.status != "error":
+                    row = db.execute("SELECT fingerprints FROM certificate_sets WHERE target=?", (result.name,)).fetchone()
+                    old_fingerprints = (json.loads(row["fingerprints"]) if row else
+                                        self.fingerprints(previous_payload or {}))
+                    if old_fingerprints and old_fingerprints != fingerprints and notify_certificate_changes:
+                        events.append({**common, "event_type": "certificate_set_changed",
+                                       "message": "Observed certificate set changed; review whether rotation was expected",
+                                       "previous_fingerprints": old_fingerprints,
+                                       "fingerprints": fingerprints})
+                    db.execute("INSERT INTO certificate_sets(target,fingerprints) VALUES(?,?) "
+                               "ON CONFLICT(target) DO UPDATE SET fingerprints=excluded.fingerprints",
+                               (result.name, json.dumps(fingerprints)))
+                for event in events:
                     for channel in channels:
                         db.execute("INSERT INTO outbox(channel,payload,created,next_attempt) VALUES(?,?,?,?)",
                                    (channel, json.dumps(event), now, now))
@@ -195,7 +227,8 @@ class Monitor:
                 return check_file(target, cfg.thresholds, cfg.timeout)
             with ThreadPoolExecutor(max_workers=cfg.workers) as pool:
                 results = list(pool.map(run, cfg.targets))
-            self.store.record(results, tuple(self.channels), self.config.retention_days)
+            self.store.record(results, tuple(self.channels), self.config.retention_days,
+                              self.config.notify_certificate_changes)
             self.last_scan_error = None
             return results
 

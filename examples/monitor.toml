@@ -7,6 +7,7 @@ workers = 4
 database = "certguard.sqlite3"
 interval_seconds = 300
 retention_days = 30
+notify_certificate_changes = true
 
 [[endpoint]]
 name = "Example public certificate"
