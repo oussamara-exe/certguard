@@ -13,6 +13,7 @@ customer, or cloud provider. No production usage or independent security audit i
 
 [![CI](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml/badge.svg)](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oussamara-exe/certguard?include_prereleases)](https://github.com/oussamara-exe/certguard/releases)
+[![PyPI](https://img.shields.io/pypi/v/certguard-watch)](https://pypi.org/project/certguard-watch/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## Dashboard preview
@@ -41,15 +42,18 @@ validity rather than establishing trust.
 ## Quick start
 
 Requirements: Python 3.11+, OpenSSL CLI for the legacy `file` command, Java keytool for JKS.
-Install from the source directory (the package is not yet published to PyPI).
+Install the published package from [PyPI](https://pypi.org/project/certguard-watch/):
 
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install '.[server]'
+python -m pip install 'certguard-watch[server]==0.3.0'
 certguard --version
 certguard check example.com
 ```
+
+For CLI-only use, install `certguard-watch` without the `[server]` extra.
+For development from a source checkout, use `python -m pip install '.[server,test]'`.
 
 PowerShell activation: `.venv\Scripts\Activate.ps1`.
 
