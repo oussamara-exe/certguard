@@ -14,6 +14,7 @@ customer, or cloud provider. No production usage or independent security audit i
 [![CI](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml/badge.svg)](https://github.com/oussamara-exe/certguard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oussamara-exe/certguard?include_prereleases)](https://github.com/oussamara-exe/certguard/releases)
 [![PyPI](https://img.shields.io/pypi/v/certguard-watch)](https://pypi.org/project/certguard-watch/)
+[![Container](https://img.shields.io/badge/GHCR-0.3.0-2496ED?logo=docker)](https://github.com/oussamara-exe/certguard/pkgs/container/certguard)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## Dashboard preview
@@ -206,6 +207,17 @@ For missing validity metadata, the expiry metric is absent. Track staleness with
 `time() - certguard_last_check_timestamp_seconds` as well as status and expiry.
 
 ## Docker and Grafana
+
+The v0.3.0 container is published to [GitHub Container Registry](https://github.com/oussamara-exe/certguard/pkgs/container/certguard) for Linux AMD64 and ARM64. No registry account is required to pull it.
+
+```sh
+docker pull ghcr.io/oussamara-exe/certguard:0.3.0
+docker run --rm ghcr.io/oussamara-exe/certguard:0.3.0 --version
+```
+
+For an immutable reference, use `ghcr.io/oussamara-exe/certguard@sha256:6a914f56474b4743d71f3fcc1df8f02ff2268110a59cbdb3d1c68203acf1fbdd`.
+
+Both architectures passed the authenticated container smoke test before publication, and CI verified an anonymous pull and CLI startup. For actual monitoring, supply a private configuration and password as described in the deployment guide below.
 
 See [deploy/README.md](deploy/README.md) for the included Compose configuration, requirements,
 credentials and Grafana dashboard. A container smoke test is configured in CI; the full Compose/Grafana deployment and live notification delivery still require operator validation.
