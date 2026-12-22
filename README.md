@@ -134,6 +134,20 @@ Names must be unique and stable. Change the name when replacing a target with a 
 service identity. Configuration is read at startup; restart after editing it.
 The UI cannot add arbitrary network targets or upload sensitive files.
 
+## GitHub Actions integration
+
+[CertGuard Action](https://github.com/oussamara-exe/certguard-action) is a companion MIT-licensed composite action for CI and scheduled expiry checks. It supports verified TLS endpoints, local certificate inventories and batch TOML scans, with configurable failure thresholds.
+
+```yaml
+- uses: oussamara-exe/certguard-action@v0.1.0
+  with:
+    host: your-service.example
+    warning-days: '30'
+    critical-days: '7'
+```
+
+Replace the example with an authorized endpoint. See the [v0.1.0 release](https://github.com/oussamara-exe/certguard-action/releases/tag/v0.1.0) for usage, outputs and runner requirements.
+
 ## Dashboard authentication
 
 The default bind address is loopback only. For authentication on that interface, set
