@@ -31,7 +31,7 @@ flowchart LR
 
 ## Delivery contract
 
-A scan records each result and any status-transition event in a single transaction.
+A scan records each result, the last successfully observed public certificate fingerprint set, and any status-transition or certificate-set-change events in one transaction. Failures retain the fingerprint baseline.
 A delivery attempt updates its outbox row only after the transport returns. Failure
 records a redacted error category and schedules retry. This gives at-least-once
 semantics across process crashes. The current implementation uses one scheduler

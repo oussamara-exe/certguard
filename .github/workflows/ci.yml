@@ -32,24 +32,59 @@ jobs:
       - run: python -m pip install '.[server]' playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_smoke.py
+        env:
+          CERTGUARD_SCREENSHOT: dashboard.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-preview
+          path: dashboard.png
+          if-no-files-found: error
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/docker_smoke.sh
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build
+      - run: python -m build
+      - run: python -m pip install '.[server]' && python -m pip install --force-reinstall --no-deps dist/*.whl
+      - run: certguard --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-packages
+          path: dist/*
+          if-no-files-found: error
   release:
-    needs: [test, browser]
+    needs: [test, browser, docker, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Publish v0.2.0 preview after successful checks
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard-preview
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-packages
+          path: release-assets
+      - name: Publish v0.3.0 preview after successful checks
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! grep -q '^version = "0.2.0"$' pyproject.toml; then
-            echo "This job only publishes the initial v0.2.0 preview."
+          if ! grep -q '^version = "0.3.0"$' pyproject.toml; then
             exit 0
           fi
-          if gh release view v0.2.0 >/dev/null 2>&1; then
+          if gh release view v0.3.0 >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create v0.2.0 --target "$GITHUB_SHA" --prerelease --title "CertGuard v0.2.0" --notes "Early-stage PKI monitoring preview. Includes certificate inventory, scheduled monitoring, a web dashboard, notifications, and metrics. Read the README for usage and limitations."
+            gh release create v0.3.0 release-assets/* --target "$GITHUB_SHA" --prerelease --title "CertGuard v0.3.0" --notes "Certificate set change detection, persistent baselines, and CI-validated container and package builds. The dashboard preview uses synthetic demo certificates. This is an early-stage release, not production certification."
           fi

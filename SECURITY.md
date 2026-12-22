@@ -1,6 +1,6 @@
 # Security policy
 
-CertGuard is an initial-release monitoring tool, not a security scanner. The current 0.2.x
+CertGuard is an initial-release monitoring tool, not a security scanner. The current 0.3.x
 line is the supported line while the project is in early development.
 
 Report potential vulnerabilities using GitHub's private vulnerability reporting (Security →

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "certguard-watch"
-version = "0.2.0"
+version = "0.3.0"
 description = "Self-hosted PKI inventory and certificate expiry monitoring for operators."
 readme = "README.md"
 requires-python = ">=3.11"

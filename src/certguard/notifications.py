@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from urllib.parse import urlsplit
 
+from . import __version__
+
 
 @dataclass(frozen=True)
 class Webhook:
@@ -29,7 +31,7 @@ class Webhook:
             raise ValueError("Webhook environment variable must contain an HTTPS URL")
         data = {"text": event_text(event)} if self.format == "slack" else event
         request = urllib.request.Request(url, json.dumps(data).encode(), {
-            "Content-Type": "application/json", "User-Agent": "CertGuard/0.2.0"}, method="POST")
+            "Content-Type": "application/json", "User-Agent": f"CertGuard/{__version__}"}, method="POST")
         # Do not forward sensitive URLs or notification payloads across redirects.
         with urllib.request.build_opener(_NoRedirect()).open(request, timeout=10) as response:
             if not 200 <= response.status < 300:
@@ -65,7 +67,8 @@ class Email:
         message = EmailMessage()
         message["From"] = self.sender
         message["To"] = ", ".join(self.recipients)
-        message["Subject"] = "CertGuard: " + re.sub(r"[\r\n]", " ", event["status"].upper()) + " certificate status"
+        message["Subject"] = ("CertGuard: certificate set changed" if event.get("event_type") == "certificate_set_changed"
+                              else "CertGuard: " + re.sub(r"[\r\n]", " ", event["status"].upper()) + " certificate status")
         message.set_content(event_text(event))
         transport = (smtplib.SMTP_SSL(self.host, self.port, timeout=10, context=context)
                      if self.mode == "tls" else smtplib.SMTP(self.host, self.port, timeout=10))
@@ -85,7 +88,12 @@ class Email:
 
 
 def event_text(event: dict) -> str:
+    change = ""
+    if event.get("event_type") == "certificate_set_changed":
+        old = ", ".join(event.get("previous_fingerprints", []))
+        new = ", ".join(event.get("fingerprints", []))
+        change = f"\nPrevious SHA-256 fingerprints: {old}\nCurrent SHA-256 fingerprints: {new}"
     return (f"CertGuard | {event['target']}\n"
             f"Status: {event.get('previous_status') or 'new'} → {event['status']}\n"
             f"{event['message']}\nChecked: {event['checked_at']}\n"
-            f"Expires: {event.get('not_after') or 'unknown'}")
+            f"Expires: {event.get('not_after') or 'unknown'}" + change)
