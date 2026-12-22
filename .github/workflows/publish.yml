@@ -1,0 +1,62 @@
+name: Publish CertGuard to PyPI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: certguard-pypi-0.3.0
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the already-tested v0.3.0 release distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.0 --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern 'certguard_watch-0.3.0-py3-none-any.whl' \
+            --pattern 'certguard_watch-0.3.0.tar.gz'
+          cd dist
+          sha256sum --check <<'EOF'
+          a2de4514247bcbd7cc5f46f0bb4ff4100789b4cd6f5e8c6034d1e6c916e64c55  certguard_watch-0.3.0-py3-none-any.whl
+          a437ff5dd3a495320db517a59f1d0cd11367a13be452d917534599b707498ff4  certguard_watch-0.3.0.tar.gz
+          EOF
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate package metadata
+        run: |
+          python -m pip install twine
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-pypi-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/certguard-watch/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pypi-distributions
+          path: dist
+      - name: Publish verified distributions using Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
