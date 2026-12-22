@@ -24,6 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - arch: amd64
@@ -72,7 +73,13 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION-$ARCH"
+          # Copy exactly the image we smoke-tested, using a registry client
+          # independent of Docker's daemon-side push implementation.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends skopeo
+          docker save "$IMAGE:$VERSION-$ARCH" -o "$RUNNER_TEMP/certguard-$ARCH.tar"
+          skopeo copy --retry-times 2 --dest-authfile "$HOME/.docker/config.json" \
+            "docker-archive:$RUNNER_TEMP/certguard-$ARCH.tar" "docker://$IMAGE:$VERSION-$ARCH"
           docker logout ghcr.io
 
   manifest:
