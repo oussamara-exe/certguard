@@ -1,0 +1,105 @@
+name: Publish CertGuard container
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/container.yml'
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/oussamara-exe/certguard
+  VERSION: '0.3.0'
+  RELEASE_COMMIT: fd947cb9996736a31a8548fdb14de37e552f57e0
+
+concurrency:
+  group: certguard-container-0.3.0
+  cancel-in-progress: false
+
+jobs:
+  build-test-push:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out smoke-test harness
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out exact v0.3.0 release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_COMMIT }}
+          path: release-source
+          persist-credentials: false
+      - name: Build versioned image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(git -C release-source rev-parse HEAD)" = "$RELEASE_COMMIT"
+          grep -Fx "version = \"$VERSION\"" release-source/pyproject.toml
+          docker build --pull \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$RELEASE_COMMIT" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.description=Self-hosted certificate inventory and expiry monitoring" \
+            --tag "$IMAGE:$VERSION-$ARCH" release-source
+          test "$(docker image inspect --format '{{.Architecture}}' "$IMAGE:$VERSION-$ARCH")" = "$ARCH"
+      - name: Smoke-test the exact image to be published
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export CERTGUARD_TEST_IMAGE="$IMAGE:$VERSION-$ARCH"
+          docker run --rm "$CERTGUARD_TEST_IMAGE" --version
+          bash tests/docker_smoke.sh
+      - name: Publish the tested architecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION-$ARCH"
+          docker logout ghcr.io
+
+  manifest:
+    needs: build-test-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Create the multi-architecture version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" | jq -e '
+            ([.manifests[].platform | select(.os == "linux") | .architecture] | unique | sort) == ["amd64", "arm64"]
+          '
+          docker logout ghcr.io
+
+  verify-public-pull:
+    needs: manifest
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify anonymous pull and CLI version
+        run: |
+          docker pull "$IMAGE:$VERSION"
+          docker run --rm "$IMAGE:$VERSION" --version
